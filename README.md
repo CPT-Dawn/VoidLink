@@ -47,6 +47,12 @@ paru -S voidlink-bin
 paru -S voidlink
 ```
 
+**AUR, latest `main`**
+
+```sh
+paru -S voidlink-git
+```
+
 **Prebuilt binary** (x86_64 or aarch64), from the [latest release](https://github.com/CPT-Dawn/VoidLink/releases/latest)
 
 ```sh
