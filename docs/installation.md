@@ -8,6 +8,7 @@ Every way to install VoidLink, and the system packages it needs at runtime.
 | --- | --- |
 | [`voidlink-bin`](https://aur.archlinux.org/packages/voidlink-bin) | The prebuilt release binary; installs in seconds |
 | [`voidlink`](https://aur.archlinux.org/packages/voidlink) | Built from source on your machine |
+| [`voidlink-git`](https://aur.archlinux.org/packages/voidlink-git) | Built from the latest `main`, for testing unreleased changes |
 
 ```sh
 paru -S voidlink-bin

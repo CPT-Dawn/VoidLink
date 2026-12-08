@@ -1,0 +1,100 @@
+name: AUR git package
+
+# Builds the `voidlink-git` AUR package from packaging/aur/voidlink-git and,
+# when `publish` is ticked, pushes it to the AUR.
+#
+# Run it once to create the package, then again whenever that PKGBUILD (or
+# the install file) changes. The package tracks main by itself: its pkgver()
+# reads git describe on the user's machine, so new commits need no push.
+# Without `publish` it is a dry run: build, namcap, .SRCINFO, artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Push the result to the AUR (otherwise a dry run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  aur-git:
+    name: voidlink-git
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - name: Prepare tools
+        run: |
+          pacman -Syu --noconfirm --needed git openssh namcap
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman' > /etc/sudoers.d/builder
+          chmod 440 /etc/sudoers.d/builder
+      - uses: actions/checkout@v4
+      - name: Stage the package
+        run: |
+          set -euo pipefail
+          mkdir /work
+          cp packaging/aur/voidlink-git/PKGBUILD packaging/aur/voidlink.install /work/
+          chown -R builder /work
+      - name: Build (this also refreshes pkgver)
+        run: su builder -c "cd /work && makepkg --syncdeps --noconfirm"
+      - name: namcap
+        run: |
+          namcap /work/PKGBUILD || true
+          namcap /work/voidlink-git-*.pkg.tar.zst || true
+      - name: Generate .SRCINFO
+        run: |
+          su builder -c "cd /work && makepkg --printsrcinfo > .SRCINFO"
+          cat /work/.SRCINFO
+      - name: Smoke-test the package
+        run: |
+          pacman -U --noconfirm /work/voidlink-git-*.pkg.tar.zst
+          voidlink --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voidlink-git-aur
+          path: |
+            /work/PKGBUILD
+            /work/.SRCINFO
+            /work/voidlink.install
+      - name: Configure SSH for the AUR
+        if: inputs.publish
+        env:
+          AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$AUR_KEY" || { echo "AUR_SSH_PRIVATE_KEY is not set" >&2; exit 1; }
+          # ssh reads the passwd home (/root), not $HOME, inside containers.
+          mkdir -p /root/.ssh
+          if grep -q "BEGIN .*PRIVATE KEY" <<< "$AUR_KEY"; then
+            printf '%s\n' "$AUR_KEY" | tr -d '\r' > /root/.ssh/aur
+          else
+            printf '%s' "$AUR_KEY" | tr -d '\r\n' | base64 -d > /root/.ssh/aur
+          fi
+          chmod 600 /root/.ssh/aur
+          ssh-keygen -y -f /root/.ssh/aur > /dev/null
+          ssh-keyscan -t ed25519,rsa aur.archlinux.org >> /root/.ssh/known_hosts
+          printf 'Host aur.archlinux.org\n  User aur\n  IdentityFile /root/.ssh/aur\n  IdentitiesOnly yes\n' > /root/.ssh/config
+      - name: Push to the AUR
+        if: inputs.publish
+        run: |
+          set -euo pipefail
+          git clone ssh://aur@aur.archlinux.org/voidlink-git.git aur
+          cp /work/PKGBUILD /work/.SRCINFO /work/voidlink.install aur/
+          cd aur
+          git config --global --add safe.directory "$PWD"
+          git config user.name "CPT-Dawn"
+          git config user.email "ping@cptdawn.dev"
+          git add PKGBUILD .SRCINFO voidlink.install
+          if git diff --cached --quiet; then
+            echo "No changes for voidlink-git"
+            exit 0
+          fi
+          ver="$(sed -n 's/^\tpkgver = //p' .SRCINFO)-$(sed -n 's/^\tpkgrel = //p' .SRCINFO)"
+          if git rev-parse --verify -q HEAD > /dev/null; then
+            git commit -m "voidlink-git: update to $ver"
+          else
+            git commit -m "voidlink-git: initial import ($ver)"
+          fi
+          git push origin HEAD:master
