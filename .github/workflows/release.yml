@@ -58,7 +58,7 @@ jobs:
           ./"$dir"/voidlink --version
           tar -czf "$dir.tar.gz" "$dir"
           sha256sum "$dir.tar.gz" > "$dir.tar.gz.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.arch }}
           path: voidlink-*-linux.tar.gz*
