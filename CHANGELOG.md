@@ -4,6 +4,21 @@ All notable changes to VoidLink are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-18
+
+Updated dependencies. Nothing to change in how you use VoidLink.
+
+### Security
+
+- serde_json, tokio and lru move to releases without their open RustSec
+  advisories (RUSTSEC-2026-0649, -0650, -0659, -0386, -0002 and -0253).
+
+### Changed
+
+- The interface runs on ratatui 0.30 and crossterm 0.29.
+- Release tarballs carry a build provenance attestation, which
+  `gh attestation verify` checks.
+
 ## [1.1.0] - 2026-11-16
 
 A production-hardening release: safer pairing, a far more reliable
@@ -70,5 +85,6 @@ Bluetooth backend, and a redesigned, friendlier interface.
 
 - Initial release.
 
+[1.1.1]: https://github.com/CPT-Dawn/VoidLink/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/CPT-Dawn/VoidLink/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/CPT-Dawn/VoidLink/releases/tag/v1.0.0
