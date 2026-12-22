@@ -1,7 +1,5 @@
 # VoidLink
 
-Domain language lives in `GLOSSARY.md` (when it exists); decisions in `docs/adr/`.
-
 ## Agent skills
 
 ### Issue tracker
@@ -14,7 +12,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context, with no glossary and no decision records yet. `docs/agents/domain.md` says where they go once there are some.
 
 <!-- factory:begin: factory init writes this section; edit outside it -->
 ## Factory
