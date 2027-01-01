@@ -1,9 +1,14 @@
 name: Release
 
-# Push a tag like v1.2.0 to build Linux binaries, publish a GitHub release
-# (notes from CHANGELOG.md), and update the `voidlink` and `voidlink-bin`
-# AUR packages. Run it manually to re-publish the AUR packages for an
-# existing tag (e.g. after a pkgrel bump).
+# Builds the Linux binaries, installs and starts both AUR packages on a clean
+# Arch system, publishes the GitHub release, then updates `voidlink` and
+# `voidlink-bin` on the AUR.
+#
+# security-release.yml calls it for every automatic release, with the commit to
+# build: there is no tag yet, and the publish job makes it. Pushing a tag like
+# v1.2.0 by hand starts it too, with the notes from CHANGELOG.md. release-check.yml
+# calls it with dry_run, which publishes nothing. Run it by hand to publish an
+# existing tag's AUR packages again (e.g. with a higher pkgrel).
 on:
   push:
     tags: ["v*"]
@@ -15,16 +20,43 @@ on:
       pkgrel:
         description: "AUR pkgrel"
         default: "1"
+  workflow_call:
+    inputs:
+      tag:
+        description: The version's tag (v1.2.3)
+        type: string
+        required: true
+      ref:
+        description: The commit an automatic release builds and tags
+        type: string
+        required: true
+      dry_run:
+        type: boolean
+        default: false
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
 env:
   CARGO_TERM_COLOR: always
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build:
-    if: github.event_name == 'push'
+    # Not when run by hand, which only publishes to the AUR. A called workflow
+    # sees its caller's event, so inputs.ref tells the two apart.
+    if: github.event_name == 'push' || inputs.ref
     name: build ${{ matrix.arch }}
     strategy:
       fail-fast: true
@@ -35,11 +67,12 @@ jobs:
             runner: ubuntu-22.04
           - arch: aarch64
             runner: ubuntu-22.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 15
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Install system libraries
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
@@ -49,12 +82,23 @@ jobs:
       - name: Check tag matches Cargo.toml
         run: |
           crate="$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')"
-          test "v$crate" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME != Cargo.toml $crate"; exit 1; }
+          test "v$crate" = "$RELEASE_TAG" || { echo "Tag $RELEASE_TAG != Cargo.toml $crate"; exit 1; }
       - run: cargo test --locked --release
       - run: cargo build --locked --release
+      # voidlink-bin's depends array is written by hand from this list. A new
+      # library would install without its package, so it stops the release.
+      - name: Check linked libraries
+        run: |
+          allowed='libdbus-1.so.3 libgcc_s.so.1 libm.so.6 libc.so.6 ld-linux-x86-64.so.2 ld-linux-aarch64.so.1'
+          needed="$(readelf -d target/release/voidlink | awk -F'[][]' '/NEEDED/{print $2}')"
+          echo "$needed"
+          test -n "$needed"
+          for lib in $needed; do
+            grep -qwF -- "$lib" <<< "$allowed" || { echo "::error::unexpected library $lib: add its package to both PKGBUILD.in files, then to this list"; exit 1; }
+          done
       - name: Package
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           dir="voidlink-$version-${{ matrix.arch }}-linux"
           mkdir "$dir"
           cp target/release/voidlink LICENSE README.md "$dir/"
@@ -66,10 +110,67 @@ jobs:
         with:
           name: dist-${{ matrix.arch }}
           path: voidlink-*-linux.tar.gz*
+          if-no-files-found: error
 
-  release:
-    if: github.event_name == 'push'
+  # The last gate before anything reaches users: both packages, built from these
+  # very tarballs, install on a clean Arch system, and VoidLink runs there.
+  packages:
+    name: install on clean Arch
     needs: build
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      - name: Install build tools, a terminal and a stand-in for BlueZ
+        run: pacman -Syu --noconfirm --needed git cargo bluez dbus glib2 tmux python-dbusmock
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # From the workflow's own commit: an older release doesn't have them.
+      - name: Check out the release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .ci
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Build both packages
+        run: |
+          version="${RELEASE_TAG#v}"
+          work=/home/builder/work
+          useradd -m builder
+          git config --global --add safe.directory '*'
+          mkdir -p "$work"/{assets,sources}
+          git archive --format=tar.gz --prefix="VoidLink-$version/" -o "$work/assets/$RELEASE_TAG.tar.gz" HEAD
+          cp dist/*.tar.gz "$work/assets/"
+          # Under the names the PKGBUILDs give them, so makepkg downloads nothing.
+          cp "$work/assets/$RELEASE_TAG.tar.gz" "$work/sources/voidlink-$version.tar.gz"
+          cp "$work/assets/voidlink-$version-x86_64-linux.tar.gz" "$work/sources/voidlink-$version-x86_64.tar.gz"
+          for pkg in voidlink voidlink-bin; do
+            ASSETS="$work/assets" TEMPLATES=packaging/aur .ci/packaging/aur/render.sh "$pkg" "$version" "$work/$pkg"
+          done
+          chown -R builder: "$work"
+          for pkg in voidlink voidlink-bin; do
+            su builder -c "cd $work/$pkg && SRCDEST=$work/sources PKGDEST=$work makepkg --nodeps --noconfirm"
+          done
+      - name: Install and start each
+        run: |
+          version="${RELEASE_TAG#v}"
+          for pkg in voidlink voidlink-bin; do
+            pacman -U --noconfirm "/home/builder/work/$pkg-$version"-*.pkg.tar.*
+            .ci/.github/scripts/start_installed.sh "$version"
+            pacman -R --noconfirm "$pkg"
+          done
+
+  publish:
+    name: publish
+    needs: packages
+    if: ${{ !inputs.dry_run }}
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     permissions:
@@ -79,36 +180,82 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: .ci
+          fetch-depth: 0 # every tag
           persist-credentials: false
+
+      - name: Check that this is still the next release
+        if: inputs.ref
+        working-directory: .ci
+        env:
+          REF: ${{ inputs.ref }}
+        run: .github/scripts/security_release.sh may-publish "$RELEASE_TAG" "$REF"
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dist-*
           merge-multiple: true
           path: dist
-      - name: Extract release notes
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '
-            $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[/ { exit }
-            on { print }
-          ' CHANGELOG.md > notes.md
-          test -s notes.md || echo "See CHANGELOG.md" > notes.md
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*.tar.gz
 
-      - name: Publish GitHub release
+      - if: inputs.ref
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-plan
+          path: plan
+
+      # A release made by hand brings its tag. An automatic one gets it here, now
+      # that everything above has passed. A tag made with this token starts nothing.
+      - name: Tag the automatic release
+        if: inputs.ref
         env:
           GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "VoidLink $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          # On a re-run the tag may be there already.
+          have=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha 2> /dev/null) || have=""
+          if [[ "$have" == "$REF" ]]; then exit 0; fi
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$RELEASE_TAG" -F message=@plan/tag.txt \
+            -f object="$REF" -f type=commit -f 'tagger[name]=github-actions[bot]' \
+            -f 'tagger[email]=41898282+github-actions[bot]@users.noreply.github.com' --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$RELEASE_TAG" -f sha="$tag" --silent
+
+      - name: Take the notes of a release made by hand from the changelog
+        if: ${{ !inputs.ref }}
+        working-directory: .ci
+        run: |
+          source .github/scripts/release_lib.sh
+          mkdir -p ../plan
+          changelog_section CHANGELOG.md "${RELEASE_TAG#v}" | tail -n +2 | trimmed > ../plan/notes.md
+          test -s ../plan/notes.md || die "CHANGELOG.md has no section for $RELEASE_TAG"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: dist
+        run: |
+          sha256sum -c ./*.sha256
+          # gh publishes a release only once every file is attached, and published
+          # files never change: voidlink-bin pins their checksums. A run that
+          # finishes an earlier one may find it done, or a draft left behind.
+          draft=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.tagName == env.RELEASE_TAG).isDraft')
+          if [[ "$draft" == false ]]; then
+            echo "$RELEASE_TAG is published already."
+            exit 0
+          fi
+          if [[ "$draft" == true ]]; then gh release delete "$RELEASE_TAG" --yes; fi
+          gh release create "$RELEASE_TAG" ./* --verify-tag \
+            --title "VoidLink $RELEASE_TAG" --notes-file ../plan/notes.md
 
   aur:
-    needs: release
-    if: always() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch')
+    needs: publish
+    # Also when run by hand for a tag that is out already.
+    if: ${{ !cancelled() && !inputs.dry_run && (needs.publish.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.ref)) }}
     name: aur ${{ matrix.pkg }}
     strategy:
       fail-fast: false
@@ -117,27 +264,46 @@ jobs:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
+    env:
+      PKG: ${{ matrix.pkg }}
+      # Passed as variables, so a typed value can't run as shell code.
+      PKGREL: ${{ inputs.pkgrel || '1' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Resolve version
-        # Passed as variables, so a typed tag can't run as shell code.
-        env:
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
-          REL: ${{ github.event.inputs.pkgrel || '1' }}
-        run: |
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          echo "PKGREL=$REL" >> "$GITHUB_ENV"
       - name: Prepare tools
         run: |
           pacman -Syu --noconfirm --needed git openssh namcap
           useradd -m builder
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A release keeps its own PKGBUILD templates.
+      - if: inputs.ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          path: release
+          persist-credentials: false
+      - name: Render PKGBUILD and .SRCINFO
+        env:
+          TEMPLATES: ${{ inputs.ref && 'release/packaging/aur' || 'packaging/aur' }}
+        run: |
+          packaging/aur/render.sh "$PKG" "${RELEASE_TAG#v}" out "$PKGREL"
+          chown -R builder out
+          su builder -c "cd out && makepkg --printsrcinfo > .SRCINFO"
+          namcap out/PKGBUILD
+          cat out/PKGBUILD
+      # Before the AUR key is on this machine.
+      - name: Smoke-test the binary package
+        if: matrix.pkg == 'voidlink-bin'
+        run: |
+          pacman -S --noconfirm --needed bluez dbus
+          su builder -c "cp -r out /home/builder/build && cd /home/builder/build && makepkg -f --noconfirm"
+          pacman -U --noconfirm /home/builder/build/voidlink-bin-[0-9]*.pkg.tar.zst
+          voidlink --version
       - name: Configure SSH for the AUR
         env:
           AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
-          set -euo pipefail
           test -n "$AUR_KEY" || { echo "AUR_SSH_PRIVATE_KEY is not set" >&2; exit 1; }
           # ssh reads the passwd home (/root), not $HOME, inside containers.
           mkdir -p /root/.ssh
@@ -150,33 +316,21 @@ jobs:
           ssh-keygen -y -f /root/.ssh/aur > /dev/null
           ssh-keyscan -t ed25519,rsa aur.archlinux.org >> /root/.ssh/known_hosts
           printf 'Host aur.archlinux.org\n  User aur\n  IdentityFile /root/.ssh/aur\n  IdentitiesOnly yes\n' > /root/.ssh/config
-      - name: Render PKGBUILD and .SRCINFO
-        run: |
-          set -euo pipefail
-          git clone "ssh://aur@aur.archlinux.org/${{ matrix.pkg }}.git" aur
-          bash packaging/aur/render.sh "${{ matrix.pkg }}" "$VERSION" aur "$PKGREL"
-          chown -R builder aur
-          su builder -c "cd aur && makepkg --printsrcinfo > .SRCINFO"
-          namcap aur/PKGBUILD
-          cat aur/PKGBUILD
-      - name: Smoke-test the binary package
-        if: matrix.pkg == 'voidlink-bin'
-        run: |
-          pacman -S --noconfirm --needed bluez dbus
-          su builder -c "cd aur && makepkg -f --noconfirm"
-          pacman -U --noconfirm aur/voidlink-bin-*.pkg.tar.zst
-          voidlink --version
       - name: Push to the AUR
+        env:
+          HOW: ${{ inputs.ref && ' (automatic release)' || '' }}
         run: |
-          set -euo pipefail
+          git config --global --add safe.directory '*'
+          git clone "ssh://aur@aur.archlinux.org/$PKG.git" aur
+          .github/scripts/security_release.sh may-replace aur "${RELEASE_TAG#v}"
+          cp out/PKGBUILD out/.SRCINFO out/voidlink.install aur/
           cd aur
-          git config --global --add safe.directory "$PWD"
           git config user.name "CPT-Dawn"
           git config user.email "ping@cptdawn.dev"
           git add PKGBUILD .SRCINFO voidlink.install
           if git diff --cached --quiet; then
-            echo "No changes for ${{ matrix.pkg }}"
+            echo "No changes for $PKG"
             exit 0
           fi
-          git commit -m "Update to $VERSION-$PKGREL"
+          git commit -m "Update to ${RELEASE_TAG#v}-$PKGREL$HOW"
           git push origin HEAD:master
