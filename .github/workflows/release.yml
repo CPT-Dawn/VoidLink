@@ -116,10 +116,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Resolve version
+        # Passed as variables, so a typed tag can't run as shell code.
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          REL: ${{ github.event.inputs.pkgrel || '1' }}
         run: |
-          tag="${{ github.event.inputs.tag || github.ref_name }}"
-          echo "VERSION=${tag#v}" >> "$GITHUB_ENV"
-          echo "PKGREL=${{ github.event.inputs.pkgrel || '1' }}" >> "$GITHUB_ENV"
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "PKGREL=$REL" >> "$GITHUB_ENV"
       - name: Prepare tools
         run: |
           pacman -Syu --noconfirm --needed git openssh namcap
