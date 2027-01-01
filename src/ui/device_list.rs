@@ -1,11 +1,11 @@
 //! The device list: grouped rows with status, battery and signal columns,
 //! plus friendly empty states.
 
+use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, Paragraph};
-use ratatui::Frame;
 
 use super::{pad, panel, truncate};
 use crate::app::{App, BtStatus, Row};

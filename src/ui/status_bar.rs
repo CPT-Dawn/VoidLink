@@ -1,10 +1,10 @@
 //! One-line header: brand, adapter state on the left; counts and sort on the right.
 
+use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
-use ratatui::Frame;
 
 use crate::app::{App, BtStatus};
 use crate::theme;

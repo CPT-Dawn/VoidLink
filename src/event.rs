@@ -6,7 +6,7 @@ use std::time::Duration;
 use color_eyre::Result;
 use crossterm::event::{Event as CtEvent, EventStream, KeyEvent, KeyEventKind, MouseEvent};
 use futures::StreamExt;
-use tokio::signal::unix::{signal, Signal, SignalKind};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::mpsc;
 
 use crate::bluetooth::types::BtEvent;

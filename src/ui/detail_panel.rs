@@ -1,9 +1,9 @@
 //! Details of the selected device, with the actions available for it.
 
+use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
-use ratatui::Frame;
 
 use super::{panel, truncate};
 use crate::app::App;

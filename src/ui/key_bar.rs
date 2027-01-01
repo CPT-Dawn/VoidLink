@@ -2,10 +2,10 @@
 //! remapped keys), dropping lower-priority hints on narrow terminals. In
 //! search and rename modes it becomes the input line.
 
+use ratatui::Frame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
-use ratatui::Frame;
 
 use super::hint;
 use crate::app::{App, Modal, Mode};

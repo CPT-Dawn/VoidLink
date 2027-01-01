@@ -1,9 +1,9 @@
 //! Toast notifications and modal dialogs (pairing prompts, confirmations).
 
+use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph, Wrap};
-use ratatui::Frame;
 
 use super::{modal_frame, wrapped_height};
 use crate::app::{App, Modal, Prompt, ToastKind};

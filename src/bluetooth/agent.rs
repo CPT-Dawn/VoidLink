@@ -8,11 +8,11 @@
 
 use std::time::Duration;
 
+use bluer::Address;
 use bluer::agent::{
     Agent, AgentHandle, AuthorizeService, DisplayPasskey, DisplayPinCode, ReqError, ReqResult,
     RequestAuthorization, RequestConfirmation, RequestPasskey, RequestPinCode,
 };
-use bluer::Address;
 use tokio::sync::{mpsc, oneshot};
 use tracing::info;
 

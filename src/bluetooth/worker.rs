@@ -286,15 +286,15 @@ impl Backend {
         if self.discovery.is_some() {
             return;
         }
-        if !self.adapter.is_powered().await.unwrap_or(false) {
-            if let Err(e) = self.adapter.set_powered(true).await {
-                self.error(format!(
-                    "Couldn't turn Bluetooth on: {}",
-                    errors::humanize(&e)
-                ))
-                .await;
-                return;
-            }
+        if !self.adapter.is_powered().await.unwrap_or(false)
+            && let Err(e) = self.adapter.set_powered(true).await
+        {
+            self.error(format!(
+                "Couldn't turn Bluetooth on: {}",
+                errors::humanize(&e)
+            ))
+            .await;
+            return;
         }
         match self.adapter.discover_devices().await {
             Ok(stream) => {
