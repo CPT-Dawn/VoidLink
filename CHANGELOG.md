@@ -4,6 +4,14 @@ All notable changes to VoidLink are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2027-01-01
+
+Updated dependencies. Nothing to change in how you use VoidLink.
+
+### Changed
+
+- Updated dependencies: tokio 1.55.1, tracing 0.1.45, tracing-subscriber 0.3.24.
+
 ## [1.1.1] - 2026-12-18
 
 Updated dependencies. Nothing to change in how you use VoidLink.
@@ -85,6 +93,7 @@ Bluetooth backend, and a redesigned, friendlier interface.
 
 - Initial release.
 
+[1.1.2]: https://github.com/CPT-Dawn/VoidLink/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/CPT-Dawn/VoidLink/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/CPT-Dawn/VoidLink/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/CPT-Dawn/VoidLink/releases/tag/v1.0.0
