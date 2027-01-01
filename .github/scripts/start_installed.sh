@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that the installed VoidLink works: it starts in a terminal, lists the
-# adapter and the device that BlueZ reports, connects to that device, and quits.
+# device that BlueZ reports, and quits. It doesn't try to connect.
 # BlueZ is python-dbusmock's stand-in on a system bus of this container's own, so
 # this needs no Bluetooth hardware and says nothing about any. Run it as root in
 # a container, never on a real system: it starts the system bus.
