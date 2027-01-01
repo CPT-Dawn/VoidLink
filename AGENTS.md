@@ -10,7 +10,7 @@ A keyboard-first Bluetooth manager for Linux terminals: a `ratatui` TUI over Blu
 
 ## Releases
 
-Nothing to do. `security-release.yml` releases security fixes the same day and everything else weekly, and merging the release PR (`release-pr.yml` keeps it current) releases that day. A major version waits for the owner to merge that PR: never merge it for them. Never bump the version on `main` yourself: an untagged version there is released at once. CONTRIBUTING.md, Releases, has the undo, the dry run and the way to release by hand. `.github/scripts/test_release_scripts.sh` and `test_release_config.sh` test the release scripts. All but `release_config.sh`, `start_installed.sh` and `test_release_config.sh` are the same files as in Lucent: change them there too.
+Nothing to do. `security-release.yml` releases security fixes the same day and everything else weekly, and merging the release PR (`release-pr.yml` keeps it current) releases that day. A major version waits for the owner to merge that PR: never merge it for them. Never bump the version on `main` yourself: an untagged version there is released at once. CONTRIBUTING.md, Releases, has the undo, the dry run and the way to release by hand. `.github/scripts/test_release_scripts.sh` and `test_release_config.sh` test the release scripts. All but `release_config.sh`, `start_installed.sh` and `test_release_config.sh` are identical in every CPT-Dawn app repo: put what is particular to this one in `release_config.sh`, and change a shared script in all of them.
 
 AUR `voidlink-git` is separate: run `aur-git.yml` (`publish=true`) only when `packaging/aur/voidlink-git/PKGBUILD` changes. Its pkgver follows `main` on its own.
 
