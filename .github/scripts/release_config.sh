@@ -38,11 +38,8 @@ prepared_section() { # VERSION UNRELEASED UPDATES
   if [ -s "$2" ]; then
     cat "$2"
   else
-    echo "Updated dependencies. Nothing to change in how you use VoidLink."
-    echo
-    echo "### Changed"
-    echo
-    echo "- Updated dependencies: $(cat "$3")."
+    echo "A maintenance release. Nothing to change in how you use VoidLink."
+    if [ -s "$3" ]; then printf '\n### Changed\n\n- Updated dependencies: %s.\n' "$(cat "$3")"; fi
   fi
 }
 
