@@ -1220,6 +1220,9 @@ refute "which has no part in it" wrote 'AUR'
 tells "${ready[@]}" TAG=v1.0.9 RELEASE=skipped MERGE_BACK=skipped report
 refute "nor in a release that failed" wrote 'AUR'
 
+check "the scripts make their temporary folders in TMPDIR" test -n "$(ls "$work/tmp")"
+refute "and name no fixed one" grep -nF /tmp "$scripts"/{release_lib,release_config,security_release,release_pr,release_issues,bring_back,check_branch}.sh
+
 echo
 if ((failures)); then echo "$failures check(s) failed" >&2; exit 1; fi
 echo "all checks passed"
