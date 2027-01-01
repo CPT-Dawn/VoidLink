@@ -8,6 +8,12 @@ A keyboard-first Bluetooth manager for Linux terminals: a `ratatui` TUI over Blu
 - `src/ui/mod.rs` draws by calling one file per part, and every colour comes from `src/theme.rs`.
 - The default config is `default_config.toml`, built into the binary. The user's is `~/.config/voidlink/config.toml`, read in `src/config.rs`.
 
+## Releases
+
+Nothing to do. `security-release.yml` releases security fixes the same day and everything else weekly, and merging the release PR (`release-pr.yml` keeps it current) releases that day. A major version waits for the owner to merge that PR: never merge it for them. Never bump the version on `main` yourself: an untagged version there is released at once. CONTRIBUTING.md, Releases, has the undo, the dry run and the way to release by hand. `.github/scripts/test_release_scripts.sh` and `test_release_config.sh` test the release scripts. All but `release_config.sh`, `start_installed.sh` and `test_release_config.sh` are the same files as in Lucent: change them there too.
+
+AUR `voidlink-git` is separate: run `aur-git.yml` (`publish=true`) only when `packaging/aur/voidlink-git/PKGBUILD` changes. Its pkgver follows `main` on its own.
+
 ## Agent skills
 
 ### Issue tracker

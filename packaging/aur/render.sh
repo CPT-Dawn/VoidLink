@@ -4,8 +4,11 @@
 #   packaging/aur/render.sh <voidlink|voidlink-bin> <version> <out-dir> [pkgrel]
 #
 # Downloads the release artifacts to compute checksums, so the release must
-# already be published. Writes PKGBUILD and voidlink.install into <out-dir>;
-# generate .SRCINFO there afterwards with `makepkg --printsrcinfo`.
+# already be published. Before that, ASSETS names a folder that has them: the
+# source archive (v1.2.3.tar.gz) and the binary tarballs. TEMPLATES names the
+# packaging/aur folder of another checkout, to render that release's own files.
+# Writes PKGBUILD and voidlink.install into <out-dir>; generate .SRCINFO there
+# afterwards with `makepkg --printsrcinfo`.
 set -euo pipefail
 
 pkg="${1:?package name}"
@@ -15,12 +18,17 @@ pkgrel="${4:-1}"
 version="${version#v}"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+templates="${TEMPLATES:-$here}"
 repo="https://github.com/CPT-Dawn/VoidLink"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 sha() {
-  curl -fsSL --retry 3 "$1" -o "$tmp/artifact"
+  if [[ -n "${ASSETS:-}" ]]; then
+    cp "$ASSETS/${1##*/}" "$tmp/artifact"
+  else
+    curl -fsSL --retry 3 "$1" -o "$tmp/artifact"
+  fi
   sha256sum "$tmp/artifact" | cut -d' ' -f1
 }
 
@@ -41,8 +49,8 @@ case "$pkg" in
 esac
 
 mkdir -p "$out"
-sed "${sed_args[@]}" "$here/$pkg/PKGBUILD.in" > "$out/PKGBUILD"
-cp "$here/voidlink.install" "$out/voidlink.install"
+sed "${sed_args[@]}" "$templates/$pkg/PKGBUILD.in" > "$out/PKGBUILD"
+cp "$templates/voidlink.install" "$out/voidlink.install"
 if grep -q '@[A-Z0-9_]*@' "$out/PKGBUILD"; then
   echo "unrendered placeholder left in $out/PKGBUILD" >&2
   exit 1
