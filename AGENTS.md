@@ -1,5 +1,13 @@
 # VoidLink
 
+A keyboard-first Bluetooth manager for Linux terminals: a `ratatui` TUI over BlueZ, through `bluer`.
+
+- **Two sides, two channels.** The UI thread, run by the main loop in `src/main.rs`, owns the `App` state (`src/app.rs`). The Bluetooth worker (`src/bluetooth/worker.rs`) owns the `bluer` session and adapter. They share no state and no locks: the UI sends `BtCommand`, the worker answers with `BtEvent`.
+- A new Bluetooth operation is a variant of `BtCommand` or `BtEvent` in `src/bluetooth/types.rs`, handled in the worker. What crosses the channel is plain data (`DeviceInfo`, `AdapterInfo`), never a D-Bus handle.
+- The screen is redrawn only when state changed, by a dirty flag.
+- `src/ui/mod.rs` draws by calling one file per part, and every colour comes from `src/theme.rs`.
+- The default config is `default_config.toml`, built into the binary. The user's is `~/.config/voidlink/config.toml`, read in `src/config.rs`.
+
 ## Agent skills
 
 ### Issue tracker
@@ -14,12 +22,15 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context, with no glossary and no decision records yet. `docs/agents/domain.md` says where they go once there are some.
 
-<!-- factory:begin: factory init writes this section; edit outside it -->
-## Factory
+<!-- gantry:begin: gantry init writes this section; edit outside it -->
+## Gantry
 
+- Agent-first: agents write, review, land and maintain the code here. The owner decides what the product does and does not read the code, so what no check proves, nobody has checked. A rule that matters is a check whose failure says the fix, and prose holds only what a check can't.
+- The next agent starts cold and copies the code it finds. Keep one way to do each thing: a change moves every caller, deletes the path it replaces, and corrects the docs and comments that describe it. Keep an old path only for released builds, saved data or outside users that need it, and say which.
+- Tests: take the expected value from the spec, never from what the code returns, and see each new test fail without its change. Loosening, skipping or deleting a check to get to green needs a reason from the spec, in the commit.
 - Gate: `cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo clippy --locked --all-targets --features demo -- -D warnings && cargo test --locked --features demo`
 - Verify: `cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo clippy --locked --all-targets --features demo -- -D warnings && cargo test --locked --features demo`
 - Work is done when the gate passes. The verify is the full run: once, after review, before the push.
-- Hooks: the factory's hooks watch every tool call. A command they refuse says why: do what it says, never work around it.
+- Hooks: Gantry's hooks watch every tool call. A command they refuse says why: do what it says, never work around it.
 - Lab: this repo declares no stacks or devices, so it takes no devlab lease.
-<!-- factory:end -->
+<!-- gantry:end -->
