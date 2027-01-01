@@ -1,8 +1,8 @@
 //! Help overlay, generated from the active keybindings.
 
+use ratatui::Frame;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
-use ratatui::Frame;
 
 use ratatui::layout::{Constraint, Layout};
 

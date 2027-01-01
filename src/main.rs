@@ -192,10 +192,10 @@ async fn run(cli: Cli) -> Result<()> {
             }
         };
 
-        if let Some(cmd) = command {
-            if cmd_tx.try_send(cmd).is_err() {
-                app.toast(ToastKind::Error, "VoidLink is busy. Try again in a moment");
-            }
+        if let Some(cmd) = command
+            && cmd_tx.try_send(cmd).is_err()
+        {
+            app.toast(ToastKind::Error, "VoidLink is busy. Try again in a moment");
         }
 
         if !worker_crashed && worker.is_finished() {

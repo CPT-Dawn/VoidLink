@@ -1,17 +1,17 @@
 //! Terminal lifecycle: raw mode, alternate screen, mouse capture, and a
 //! guard + panic hook that always restore the user's terminal.
 
-use std::io::{stdout, Stdout};
+use std::io::{Stdout, stdout};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use color_eyre::Result;
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::execute;
 use crossterm::terminal::{
-    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
-use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
+use ratatui::backend::CrosstermBackend;
 
 pub type Tui = Terminal<CrosstermBackend<Stdout>>;
 

@@ -17,10 +17,10 @@ pub mod key_bar;
 pub mod popup;
 pub mod status_bar;
 
+use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph, Wrap};
-use ratatui::Frame;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::app::{App, BtStatus};
@@ -237,8 +237,8 @@ mod tests {
     use super::*;
     use crate::app::Modal;
     use crate::bluetooth::types::{AdapterInfo, Address, BtEvent, DeviceInfo};
-    use ratatui::backend::TestBackend;
     use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
 
     fn sample_app() -> App {
         config::init_for_tests();

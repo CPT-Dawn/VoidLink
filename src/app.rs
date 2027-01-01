@@ -424,11 +424,11 @@ impl App {
         }
 
         // BlueZ cancelled or timed out the request we are showing.
-        if let Some(Modal::Prompt(p)) = &self.modal {
-            if p.reply.as_ref().is_none_or(oneshot::Sender::is_closed) {
-                self.modal = None;
-                self.toast(ToastKind::Info, "Pairing request cancelled");
-            }
+        if let Some(Modal::Prompt(p)) = &self.modal
+            && p.reply.as_ref().is_none_or(oneshot::Sender::is_closed)
+        {
+            self.modal = None;
+            self.toast(ToastKind::Info, "Pairing request cancelled");
         }
 
         if self.is_animating() {
@@ -551,10 +551,10 @@ impl App {
     pub fn handle_key(&mut self, key: KeyEvent) -> Option<BtCommand> {
         self.dirty = true;
         if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
-            if let Some(Modal::Prompt(p)) = &mut self.modal {
-                if let Some(reply) = p.reply.take() {
-                    let _ = reply.send(AgentReply::Reject);
-                }
+            if let Some(Modal::Prompt(p)) = &mut self.modal
+                && let Some(reply) = p.reply.take()
+            {
+                let _ = reply.send(AgentReply::Reject);
             }
             self.running = false;
             return None;
@@ -880,10 +880,10 @@ impl App {
     }
 
     fn answer_prompt(&mut self, answer: AgentReply) {
-        if let Some(Modal::Prompt(mut p)) = self.modal.take() {
-            if let Some(reply) = p.reply.take() {
-                let _ = reply.send(answer);
-            }
+        if let Some(Modal::Prompt(mut p)) = self.modal.take()
+            && let Some(reply) = p.reply.take()
+        {
+            let _ = reply.send(answer);
         }
     }
 
@@ -1044,12 +1044,13 @@ mod tests {
             error: Some("nope".into()),
         });
         assert!(app.pending.is_empty());
-        assert!(app
-            .toasts
-            .back()
-            .unwrap()
-            .message
-            .contains("Couldn't connect to Buds"));
+        assert!(
+            app.toasts
+                .back()
+                .unwrap()
+                .message
+                .contains("Couldn't connect to Buds")
+        );
     }
 
     #[test]
